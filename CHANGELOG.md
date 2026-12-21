@@ -4,8 +4,9 @@ All notable changes to SMART, the Social Messaging Agent Runtime Toolkit, are re
 
 ## [Unreleased]
 
-### Fixed
-- The agent runtime's span masking also masks every string nested in a mapping or sequence attribute, at any depth, as OpenTelemetry SDK 1.45 stores them, mapping keys and sets included (a set is kept as a tuple, as a sequence is, where the SDK would have turned it into text); it masked strings only one level deep. A value with something more than 16 containers deep, more than 10,000 items and containers in all, or itself inside it is dropped, and so is a value of any other type, which the SDK may turn into text after the masking (an exception, `bytes` on 1.44, an object with its own `repr`), and a mapping whose keys would mask to the same text. Attribute names are masked too, and one that is not a string is dropped. An `exception` event added by hand whose attributes cannot be read goes out with none, rather than with the original. The masking covers what `record_exception` writes, the `set_status` description and an `exception` event added with `add_event`; other events and span attributes are left as they are, which the 2026.12.0 entry's "for any framework" did not say. It reaches an existing project only when its vendored `socialagent_runtime/` is replaced (`socialagent runtime update`) (#226).
+### Changed
+
+- A pull request into `main` needs a sign-off on its head commit from a maintainer who did not write it, the required `merge-gate` check, before it merges, unless every file it adds, changes, renames or deletes is Markdown under `docs/` other than the threat model and the data flows, the admin console's `README.md` or Markdown under its `docs/`, a file under `tests/`, or one of `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `CONTRIBUTORS.md` and `CODE_OF_CONDUCT.md`. A new file or directory anywhere else is gated, and so is a path among those that is an `AGENTS.md`, `AGENT.md`, `CLAUDE.md` or `GEMINI.md`, has a name that starts with a dot or a dash, or has a character other than an ASCII letter, a digit, `.`, `_`, `-` and `/`. `main` and release branches also require the pull request to be up to date with its base, an approval of its most recent push, and a merge commit.
 
 ## [2026.12.0] - 2026-12-01
 
