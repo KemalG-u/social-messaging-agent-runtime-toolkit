@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import stat
 from pathlib import Path
@@ -614,6 +615,40 @@ def test_the_downloaded_wheel_is_reused_while_its_sha256_matches(project, monkey
     again, _ = _infra.fetch_published_wheel("2026.99.0", project)
     assert again == first
     assert FILE_URL not in calls
+
+
+def test_a_cached_wheel_whose_sha256_changed_is_downloaded_again(project, monkeypatch):
+    # A cached file altered or cut short is never uploaded: only a file that
+    # still matches PyPI's sha256 is reused.
+    _pypi(monkeypatch)
+    cached, _ = _infra.fetch_published_wheel("2026.99.0", project)
+    cached.write_bytes(b"PK tampered")
+    calls: list = []
+    _pypi(monkeypatch, calls=calls)
+    again, sha = _infra.fetch_published_wheel("2026.99.0", project)
+    assert FILE_URL in calls
+    assert again.read_bytes() == WHEEL_BYTES
+    assert sha == WHEEL_SHA
+
+
+def test_a_truncated_download_is_an_oserror_the_callers_handle(monkeypatch):
+    # IncompleteRead is not an OSError: unconverted, a connection dropped
+    # mid-download would escape fetch_published_wheel as a traceback.
+    class _Truncated:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            raise http.client.IncompleteRead(b"PK", 100)
+
+    monkeypatch.setattr(
+        _infra.urllib.request, "urlopen", lambda url, timeout: _Truncated()
+    )
+    with pytest.raises(OSError, match="IncompleteRead"):
+        _infra._fetch(FILE_URL)
 
 
 def test_a_wheel_whose_bytes_do_not_match_pypis_sha256_is_refused(project, monkeypatch):

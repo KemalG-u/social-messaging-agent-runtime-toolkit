@@ -3459,6 +3459,36 @@ def test_package_mode_installs_the_sdk_from_wheels_only(path):
     )
 
 
+@pytest.mark.parametrize(
+    ("path", "build", "wheel"),
+    [
+        ("packaging.tf", "build_layer", "aws_s3_object.layer_sdk_wheel"),
+        (
+            "modules/templates/main.tf",
+            "trigger_template_sync",
+            "aws_s3_object.sdk_wheel",
+        ),
+    ],
+)
+def test_package_mode_build_waits_for_the_uploaded_wheel(path, build, wheel):
+    """The build starts only after the wheel it copies is uploaded.
+
+    The build reads the wheel's key from a string local, not from the object,
+    so nothing but ``depends_on`` orders the upload first. Without it the
+    build can start before the object exists, and ``aws s3 cp`` fails.
+    """
+    tf = _code((INFRA / path).read_text())
+    # From the resource's header to the next top-level block: its shell
+    # heredoc defeats the brace matching of _resources.
+    start = tf.index(f'resource "null_resource" "{build}"')
+    end = re.compile(r"^(resource|data|output|module|locals)\b", re.MULTILINE)
+    following = end.search(tf, start + 1)
+    block = tf[start : following.start() if following else len(tf)]
+    match = re.search(r"^\s*depends_on\s*=\s*\[([^\]]*)\]", block, re.MULTILINE)
+    assert match, f"{path}: {build} has no depends_on"
+    assert wheel in [d.strip() for d in match.group(1).split(",")], (path, build)
+
+
 def test_package_mode_keeps_the_agent_runtime_out_of_the_layer():
     tf = _code((INFRA / "packaging.tf").read_text())
     spec = yaml.safe_load(_named_heredoc(tf, "layer_package_buildspec"))

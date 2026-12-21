@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -383,8 +384,17 @@ def _sha256(path: Path) -> str:
 
 
 def _fetch(url: str) -> bytes:
-    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 — https only, checked by the callers
-        return response.read()
+    """GET *url*. Any failure, a truncated body included, is an ``OSError``.
+
+    ``http.client.IncompleteRead`` and the other ``HTTPException``s are not
+    ``OSError``s, so without this a dropped connection mid-download would
+    escape the callers' handling as a traceback.
+    """
+    try:
+        with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 — https only, checked by the callers
+            return response.read()
+    except http.client.HTTPException as exc:
+        raise OSError(f"{type(exc).__name__}: {exc}") from exc
 
 
 def fetch_published_wheel(version: str, project_dir: Path) -> tuple[Path, str]:
