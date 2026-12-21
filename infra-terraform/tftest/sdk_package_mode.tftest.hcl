@@ -97,7 +97,7 @@ run "checkout_builds_the_repo_tree" {
   }
 }
 
-run "spec_installs_the_published_package" {
+run "spec_plans_but_its_build_refuses" {
   command = plan
 
   variables {
@@ -115,13 +115,13 @@ run "spec_installs_the_published_package" {
   }
 
   assert {
-    condition     = { for e in aws_codebuild_project.layer_build.environment[0].environment_variable : e.name => e.value } == { OUTPUT_BUCKET = "dev-sdk-mode-test-layer-build-123456789012", OUTPUT_PREFIX = "", HAS_TEMPLATES = "false", SDK_SPEC = "smart-socialagent==2026.10.0", SDK_WHEEL_KEY = "" }
-    error_message = "The layer build gets the spec in SDK_SPEC and no wheel key."
+    condition     = { for e in aws_codebuild_project.layer_build.environment[0].environment_variable : e.name => e.value } == { OUTPUT_BUCKET = "dev-sdk-mode-test-layer-build-123456789012", OUTPUT_PREFIX = "", HAS_TEMPLATES = "false", SDK_WHEEL = "", SDK_WHEEL_KEY = "" }
+    error_message = "The spec plans, as destroy and config tfvars need, and never reaches the layer build."
   }
 
   assert {
-    condition     = strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'pip install \"$SDK_SPEC\" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- rm -rf /tmp/layer/python/socialagent_runtime\n") && !strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "pip install .")
-    error_message = "The package-mode buildspec installs SDK_SPEC, wheels only, and drops the agent runtime from the layer."
+    condition     = strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'if [ -z \"$SDK_WHEEL_KEY\" ]; then echo") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "exit 1; fi'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'pip install \"$SDK_WHEEL\" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- rm -rf /tmp/layer/python/socialagent_runtime\n") && !strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "pip install .")
+    error_message = "The package-mode buildspec refuses without a wheel, installs only SDK_WHEEL, wheels only, and drops the agent runtime from the layer."
   }
 
   assert {
@@ -149,7 +149,7 @@ run "wheel_is_uploaded_under_its_md5" {
   }
 
   assert {
-    condition     = { for e in aws_codebuild_project.layer_build.environment[0].environment_variable : e.name => e.value if startswith(e.name, "SDK_") } == { SDK_SPEC = "/tmp/sdk-wheel/smart_socialagent-0.0.0-py3-none-any.whl", SDK_WHEEL_KEY = aws_s3_object.layer_sdk_wheel[0].key }
+    condition     = { for e in aws_codebuild_project.layer_build.environment[0].environment_variable : e.name => e.value if startswith(e.name, "SDK_") } == { SDK_WHEEL = "/tmp/sdk-wheel/smart_socialagent-0.0.0-py3-none-any.whl", SDK_WHEEL_KEY = aws_s3_object.layer_sdk_wheel[0].key }
     error_message = "The build copies the wheel from its key and installs that file, not the spec."
   }
 
@@ -267,7 +267,7 @@ run "template_sync_checkout_bundles_the_sdk_source" {
   }
 }
 
-run "template_sync_package_mode_installs_the_spec" {
+run "template_sync_spec_plans_but_its_build_refuses" {
   command = plan
 
   module {
@@ -292,8 +292,8 @@ run "template_sync_package_mode_installs_the_spec" {
   }
 
   assert {
-    condition     = { for e in aws_codebuild_project.template_sync.environment[0].environment_variable : e.name => e.value if startswith(e.name, "SDK_") } == { SDK_SPEC = "smart-socialagent==2026.10.0", SDK_WHEEL_KEY = "" } && strcontains(aws_codebuild_project.template_sync.source[0].buildspec, "- 'pip install \"$SDK_SPEC\" --quiet --only-binary=:all:'\n") && !strcontains(aws_codebuild_project.template_sync.source[0].buildspec, "pip install .")
-    error_message = "The template sync installs SDK_SPEC, wheels only."
+    condition     = { for e in aws_codebuild_project.template_sync.environment[0].environment_variable : e.name => e.value if startswith(e.name, "SDK_") } == { SDK_WHEEL = "", SDK_WHEEL_KEY = "" } && strcontains(aws_codebuild_project.template_sync.source[0].buildspec, "- 'if [ -z \"$SDK_WHEEL_KEY\" ]; then echo") && strcontains(aws_codebuild_project.template_sync.source[0].buildspec, "- 'pip install \"$SDK_WHEEL\" --quiet --only-binary=:all:'\n") && !strcontains(aws_codebuild_project.template_sync.source[0].buildspec, "pip install .")
+    error_message = "The spec plans the template sync, whose build refuses without a wheel and installs only SDK_WHEEL, wheels only."
   }
 }
 
@@ -322,7 +322,7 @@ run "template_sync_package_mode_uploads_the_wheel" {
   }
 
   assert {
-    condition     = { for e in aws_codebuild_project.template_sync.environment[0].environment_variable : e.name => e.value if contains(["SDK_SPEC", "SDK_WHEEL_KEY", "SOURCE_BUCKET"], e.name) } == { SDK_SPEC = "/tmp/sdk-wheel/smart_socialagent-0.0.0-py3-none-any.whl", SDK_WHEEL_KEY = aws_s3_object.sdk_wheel[0].key, SOURCE_BUCKET = "shared-artifacts-example" }
+    condition     = { for e in aws_codebuild_project.template_sync.environment[0].environment_variable : e.name => e.value if contains(["SDK_WHEEL", "SDK_WHEEL_KEY", "SOURCE_BUCKET"], e.name) } == { SDK_WHEEL = "/tmp/sdk-wheel/smart_socialagent-0.0.0-py3-none-any.whl", SDK_WHEEL_KEY = aws_s3_object.sdk_wheel[0].key, SOURCE_BUCKET = "shared-artifacts-example" }
     error_message = "The template sync copies the wheel from its key and installs that file."
   }
 }

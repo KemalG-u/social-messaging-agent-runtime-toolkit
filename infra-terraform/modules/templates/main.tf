@@ -120,7 +120,7 @@ locals {
   sdk_wheel_key        = local.sdk_from_wheel ? local.sdk_wheel_object : ""
   sdk_install_manifest = local.sdk_from_wheel ? "wheel ${local.sdk_wheel_name} md5 ${local.sdk_wheel_md5}\n" : "${var.sdk_package_spec}\n"
   sdk_env = var.sdk_from_checkout ? {} : {
-    SDK_SPEC      = local.sdk_from_wheel ? "/tmp/sdk-wheel/${local.sdk_wheel_name}" : var.sdk_package_spec
+    SDK_WHEEL     = local.sdk_from_wheel ? "/tmp/sdk-wheel/${local.sdk_wheel_name}" : ""
     SDK_WHEEL_KEY = local.sdk_wheel_key
     SOURCE_BUCKET = local.effective_template_source_bucket
   }
@@ -133,9 +133,14 @@ locals {
         runtime-versions:
           python: 3.12
         commands:
-          - if [ -n "$SDK_WHEEL_KEY" ]; then mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$SOURCE_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/; fi
+          # Never from the package index: a spec names a version, not a file, so
+          # package mode installs only the wheel socialagent deploy checked and
+          # uploaded (sdk_wheel_path). A plan from the spec alone (destroy,
+          # config tfvars) still works; a build from it stops here.
+          - 'if [ -z "$SDK_WHEEL_KEY" ]; then echo "No SDK wheel was uploaded (sdk_wheel_path is empty), so the SDK is not installed. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel." >&2; exit 1; fi'
+          - mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$SOURCE_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/
           # Quoted: unquoted, YAML reads the trailing ":all:" as a mapping key.
-          - 'pip install "$SDK_SPEC" --quiet --only-binary=:all:'
+          - 'pip install "$SDK_WHEEL" --quiet --only-binary=:all:'
       build:
         commands:
           - socialagent templates sync --templates templates.yaml --phone-number-id "$PHONE_NUMBER_ID" --prefix "$TEMPLATE_PREFIX" --region "$AWS_REGION"

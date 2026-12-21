@@ -91,10 +91,10 @@ locals {
   # at no other time.
   sdk_install_manifest = local.sdk_from_wheel ? "wheel ${local.sdk_wheel_name} md5 ${local.sdk_wheel_md5}\n" : "${var.sdk_package_spec}\n"
 
-  # The requirement pip installs: the spec, or the path the buildspec copies
-  # the wheel to.
+  # The wheel pip installs, at the path the buildspec copies it to; empty
+  # without a wheel, and the build then refuses (the buildspec).
   layer_sdk_env = local.sdk_from_checkout ? {} : {
-    SDK_SPEC      = local.sdk_from_wheel ? "/tmp/sdk-wheel/${local.sdk_wheel_name}" : var.sdk_package_spec
+    SDK_WHEEL     = local.sdk_from_wheel ? "/tmp/sdk-wheel/${local.sdk_wheel_name}" : ""
     SDK_WHEEL_KEY = local.layer_sdk_wheel_key
   }
 
@@ -111,9 +111,14 @@ locals {
         commands:
           - echo "Building Lambda layer on Linux from the published SDK..."
           - mkdir -p /tmp/layer/python
-          - if [ -n "$SDK_WHEEL_KEY" ]; then mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$OUTPUT_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/; fi
+          # Never from the package index: a spec names a version, not a file, so
+          # package mode installs only the wheel socialagent deploy checked and
+          # uploaded (sdk_wheel_path). A plan from the spec alone (destroy,
+          # config tfvars) still works; a build from it stops here.
+          - 'if [ -z "$SDK_WHEEL_KEY" ]; then echo "No SDK wheel was uploaded (sdk_wheel_path is empty), so the SDK is not installed. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel." >&2; exit 1; fi'
+          - mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$OUTPUT_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/
           # Quoted: unquoted, YAML reads the trailing ":all:" as a mapping key.
-          - 'pip install "$SDK_SPEC" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'
+          - 'pip install "$SDK_WHEEL" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'
           # The agent runtime runs only in the AgentCore container. If the
           # installed SDK brings it, it is kept out of the layer so a Lambda
           # import of it fails, as the two-layer rule in AGENTS.md expects.

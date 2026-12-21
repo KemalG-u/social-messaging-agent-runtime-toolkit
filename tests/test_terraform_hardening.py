@@ -3425,12 +3425,14 @@ _PACKAGE_BUILDSPECS = {
 
 @pytest.mark.parametrize("path", sorted(_PACKAGE_BUILDSPECS))
 def test_package_mode_installs_the_sdk_from_wheels_only(path):
-    """Package mode installs from the package index inside the account.
+    """Package mode installs only the SDK wheel the CLI checked and uploaded.
 
-    ``--only-binary=:all:`` keeps pip from building any source distribution,
-    which would run that package's build code in CodeBuild with the build
-    role's credentials. Every install there takes the flag, and none installs
-    from a source tree, which package mode does not have.
+    A spec names a version, not a file, so the build refuses before any
+    install when no wheel was uploaded, and installs only that wheel. Its
+    dependencies come from the package index, and ``--only-binary=:all:``
+    keeps pip from building any source distribution, which would run that
+    package's build code in CodeBuild with the build role's credentials. No
+    install is from a source tree, which package mode does not have.
     """
     tf = _code((INFRA / path).read_text())
     spec = yaml.safe_load(_named_heredoc(tf, _PACKAGE_BUILDSPECS[path]))
@@ -3441,8 +3443,20 @@ def test_package_mode_installs_the_sdk_from_wheels_only(path):
     assert installs, f"{path}: the package-mode buildspec installs nothing"
     for command in installs:
         assert "--only-binary=:all:" in shlex.split(command), command
-        assert '"$SDK_SPEC"' in command, command
+        assert '"$SDK_WHEEL"' in command, command
         assert "install ." not in command, command
+    # The refusal comes first, and nothing in the build names the spec.
+    first = commands.index(installs[0])
+    refusals = [
+        i
+        for i, c in enumerate(commands)
+        if c.startswith('if [ -z "$SDK_WHEEL_KEY" ]')
+        and c.rstrip().endswith("exit 1; fi")
+    ]
+    assert refusals and refusals[0] < first, commands
+    assert not any("SDK_SPEC" in c or "sdk_package_spec" in c for c in commands), (
+        commands
+    )
 
 
 def test_package_mode_keeps_the_agent_runtime_out_of_the_layer():
