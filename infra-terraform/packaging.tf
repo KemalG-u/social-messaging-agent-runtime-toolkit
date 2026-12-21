@@ -20,9 +20,11 @@
 #   - Package mode: no checkout above the root, as in the copy a
 #     pip-installed CLI writes to <project>/.socialagent/infra/, or
 #     a checkout with sdk_package_spec or sdk_wheel_path set. CodeBuild
-#     installs the published package (var.sdk_package_spec) from the package
-#     index, or a wheel the deployer supplies (var.sdk_wheel_path), and
-#     nothing is read from the root's parent directory.
+#     installs only the wheel the deployer uploads (var.sdk_wheel_path), and
+#     nothing is read from the root's parent directory. The spec alone
+#     (var.sdk_package_spec) plans, as destroy and config tfvars need, but a
+#     build from it refuses: the SDK is never installed from the package
+#     index.
 # =============================================================================
 
 locals {
@@ -226,7 +228,7 @@ data "archive_file" "layer_source" {
   lifecycle {
     precondition {
       condition     = local.sdk_from_checkout || var.sdk_package_spec != "" || var.sdk_wheel_path != ""
-      error_message = "There is no SMART checkout above this Terraform root, so the Lambda layer is installed from the published package: set sdk_package_spec (e.g. \"smart-socialagent==<version>\"; socialagent deploy sets it to the CLI's own version) or sdk_wheel_path."
+      error_message = "There is no SMART checkout above this Terraform root, so the Lambda layer is installed from the published package: set sdk_wheel_path to its checked wheel (socialagent deploy uploads the CLI's own), or sdk_package_spec (e.g. \"smart-socialagent==<version>\") to plan without a build, as destroy and config tfvars do."
     }
   }
 }

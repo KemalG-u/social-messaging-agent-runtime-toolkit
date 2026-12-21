@@ -578,11 +578,12 @@ variable "stack_blueprint" {
 # Package mode (packaging.tf): the Lambda layer and the template sync install
 # the SDK from a package instead of a checkout's source. It is the only mode
 # when there is no SMART checkout above this root, where socialagent deploy
-# sets sdk_package_spec to the CLI's own distribution and version; in a
-# checkout, setting either variable selects it.
+# sets sdk_wheel_path to the CLI's own checked wheel, and destroy and config
+# tfvars set sdk_package_spec; in a checkout, setting either variable selects
+# it.
 
 variable "sdk_package_spec" {
-  description = "The pip requirement CodeBuild installs the SDK from, pinned to one version, e.g. \"smart-socialagent==2026.10.0\". Installed from the package index (PyPI) inside the account, wheels only. Required when there is no SMART checkout above this root, unless sdk_wheel_path is set; in a checkout, setting it installs this instead of the checkout's source."
+  description = "The published SDK release, pinned to one version, e.g. \"smart-socialagent==2026.10.0\". It lets a stack with no SMART checkout above this root plan without a wheel, as destroy and config tfvars do; a build needs sdk_wheel_path, because CodeBuild never installs the SDK from the package index. Required when there is no SMART checkout above this root, unless sdk_wheel_path is set; in a checkout, setting it selects package mode."
   type        = string
   default     = ""
 
@@ -597,7 +598,7 @@ variable "sdk_package_spec" {
 }
 
 variable "sdk_wheel_path" {
-  description = "A local SDK wheel to install instead of sdk_package_spec, for testing a build that is not published. Uploaded to the stack's layer-build and template-sync artifacts under a key carrying its MD5. Its dependencies still come from the package index. Takes precedence over sdk_package_spec."
+  description = "The SDK wheel CodeBuild installs in package mode: the published wheel of the CLI's version, which socialagent deploy downloads and checks, or a local build passed with --sdk-wheel. Uploaded to the stack's layer-build and template-sync artifacts under a key carrying its MD5. Its dependencies come from the package index, wheels only. Takes precedence over sdk_package_spec."
   type        = string
   default     = ""
 

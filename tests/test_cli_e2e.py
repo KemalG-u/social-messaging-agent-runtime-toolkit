@@ -265,7 +265,7 @@ def test_init_standalone_says_deploy_installs_the_published_sdk(ws, env):
     r = run("init", "solo-bot", cwd=ws, env=env)
     assert r.returncode == 0
     assert "Deploying needs the SMART checkout" not in r.stdout
-    assert "installs the SDK in AWS from the package index" in r.stdout
+    assert "installs in AWS the checked SDK wheel" in r.stdout
     assert "--sdk-wheel <wheel>" in r.stdout
 
 

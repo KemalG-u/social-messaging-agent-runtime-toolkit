@@ -167,6 +167,6 @@ def cmd_init(args: argparse.Namespace) -> None:
         # layer from the published package (packaging.tf, package mode).
         print(
             "\n   Outside a SMART checkout, deploy runs the Terraform this CLI ships"
-            "\n   and installs the SDK in AWS from the package index at this CLI's"
-            "\n   version; to deploy an unreleased build, add --sdk-wheel <wheel>."
+            "\n   and installs in AWS the checked SDK wheel of this CLI's version;"
+            "\n   to deploy an unreleased build, add --sdk-wheel <wheel>."
         )
