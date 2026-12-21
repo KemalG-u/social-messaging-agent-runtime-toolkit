@@ -70,6 +70,9 @@ if TYPE_CHECKING:
     from .notify import outbound_context as socialagent_notify_context
     from .notify import record_turn
 
+    # Not public: declared so type checkers see it; code reads it via _lazy().
+    from .config import config as runtime_config  # noqa: F401
+
 # Names that need boto3, bedrock-agentcore or the agent's configuration load on
 # first use, so importing the package (or ``messages``) needs none of them.
 _LAZY = {
@@ -90,7 +93,7 @@ def _lazy(name: str) -> Any:
     return globals()[name] if name in globals() else __getattr__(name)
 
 
-def __getattr__(name: str) -> Any:
+def __getattr__(name: str) -> object:
     if name not in _LAZY:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     module_name, attr = _LAZY[name]
