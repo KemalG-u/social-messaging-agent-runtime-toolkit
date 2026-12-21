@@ -522,16 +522,18 @@ run "no_spec_is_refused" {
   expect_failures = [data.archive_file.layer_source]
 }
 
-run "the_spec_alone_builds_the_layer" {
+run "the_spec_alone_is_refused_at_plan_time" {
   command = plan
 
   variables {
     sdk_package_spec = "%(spec)s"
   }
 
+  expect_failures = [null_resource.build_layer]
+
   assert {
     condition     = !local.sdk_from_checkout && [for s in data.archive_file.layer_source.source : s.filename] == ["sdk-install.txt"]
-    error_message = "Without a checkout above it, the copy installs the spec and reads no repo tree."
+    error_message = "Without a checkout above it, the copy reads no repo tree, and a plan to build from the spec alone is refused."
   }
 }
 """
@@ -546,7 +548,7 @@ def test_pip_installed_cli_runs_its_own_terraform(
     ``config tfvars`` reads it in place and writes nothing; commands that run
     Terraform get the project's managed copy, and ``deploy`` passes it the
     CLI's own package to install. Both roots of the copy validate, and the
-    main one plans with the spec and refuses to plan without one.
+    main one refuses to plan a build from the spec alone, or without one.
     """
     work = tmp_path / "work"
     work.mkdir()

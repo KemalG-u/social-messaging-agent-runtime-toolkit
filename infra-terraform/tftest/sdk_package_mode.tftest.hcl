@@ -97,12 +97,17 @@ run "checkout_builds_the_repo_tree" {
   }
 }
 
-run "spec_plans_but_its_build_refuses" {
+run "spec_alone_is_refused_at_plan_time" {
   command = plan
 
   variables {
     sdk_package_spec = "smart-socialagent==2026.10.0"
   }
+
+  # A plan from the spec alone fails before the apply touches the stack
+  # (deleting the uploaded wheel, emptying SDK_WHEEL_KEY). A destroy does not
+  # check it, so `socialagent destroy` still plans from the spec.
+  expect_failures = [null_resource.build_layer]
 
   assert {
     condition     = !local.sdk_from_checkout
@@ -125,8 +130,8 @@ run "spec_plans_but_its_build_refuses" {
   }
 
   assert {
-    condition     = aws_s3_object.layer_source.key == "layer-source-${data.archive_file.layer_source.output_md5}.zip" && null_resource.build_layer.triggers.content_hash == data.archive_file.layer_source.output_md5 && aws_lambda_layer_version.socialagent.source_code_hash == data.archive_file.layer_source.output_md5
-    error_message = "The key, trigger and layer hash follow the manifest's MD5, so they change with the spec."
+    condition     = aws_s3_object.layer_source.key == "layer-source-${data.archive_file.layer_source.output_md5}.zip"
+    error_message = "The key follows the manifest's MD5, so it changes with the spec."
   }
 
   assert {
@@ -267,8 +272,10 @@ run "template_sync_checkout_bundles_the_sdk_source" {
   }
 }
 
-run "template_sync_spec_plans_but_its_build_refuses" {
+run "template_sync_spec_alone_is_refused_at_plan_time" {
   command = plan
+
+  expect_failures = [null_resource.trigger_template_sync]
 
   module {
     source = "./modules/templates"

@@ -22,9 +22,10 @@
 #     a checkout with sdk_package_spec or sdk_wheel_path set. CodeBuild
 #     installs only the wheel the deployer uploads (var.sdk_wheel_path), and
 #     nothing is read from the root's parent directory. The spec alone
-#     (var.sdk_package_spec) plans, as destroy and config tfvars need, but a
-#     build from it refuses: the SDK is never installed from the package
-#     index.
+#     (var.sdk_package_spec) plans a destroy, as `socialagent destroy`
+#     needs; any other plan from it is refused by the precondition on
+#     null_resource.build_layer, and the buildspec refuses as well: the SDK
+#     is never installed from the package index.
 # =============================================================================
 
 locals {
@@ -115,8 +116,8 @@ locals {
           - mkdir -p /tmp/layer/python
           # Never from the package index: a spec names a version, not a file, so
           # package mode installs only the wheel socialagent deploy checked and
-          # uploaded (sdk_wheel_path). A plan from the spec alone (destroy,
-          # config tfvars) still works; a build from it stops here.
+          # uploaded (sdk_wheel_path). A plan from the spec alone is refused
+          # before this (the build's precondition), and a build stops here too.
           - 'if [ -z "$SDK_WHEEL_KEY" ]; then echo "No SDK wheel was uploaded (sdk_wheel_path is empty), so the SDK is not installed. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel." >&2; exit 1; fi'
           - mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$OUTPUT_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/
           # Quoted: unquoted, YAML reads the trailing ":all:" as a mapping key.
@@ -228,7 +229,7 @@ data "archive_file" "layer_source" {
   lifecycle {
     precondition {
       condition     = local.sdk_from_checkout || var.sdk_package_spec != "" || var.sdk_wheel_path != ""
-      error_message = "There is no SMART checkout above this Terraform root, so the Lambda layer is installed from the published package: set sdk_wheel_path to its checked wheel (socialagent deploy uploads the CLI's own), or sdk_package_spec (e.g. \"smart-socialagent==<version>\") to plan without a build, as destroy and config tfvars do."
+      error_message = "There is no SMART checkout above this Terraform root, so the Lambda layer is installed from the published package: set sdk_wheel_path to its checked wheel (socialagent deploy uploads the CLI's own), or sdk_package_spec (e.g. \"smart-socialagent==<version>\") to plan a destroy, as socialagent destroy does."
     }
   }
 }
@@ -435,6 +436,17 @@ resource "null_resource" "build_layer" {
       aws s3 cp "s3://${local.effective_layer_build_bucket}/${local.use_shared_artifacts_bucket ? "${local.artifacts_key_prefix}/layer-build/" : ""}socialagent-layer.zip" ${abspath(local.layer_zip)} \
         --region ${data.aws_region.current.id}
     EOT
+  }
+
+  # Refused at plan time, before the apply changes anything: a plan from the
+  # spec alone would otherwise delete the uploaded wheel and point the build
+  # at nothing before the buildspec refuses. Not checked on destroy, so a
+  # destroy still plans from the spec alone.
+  lifecycle {
+    precondition {
+      condition     = local.sdk_from_checkout || local.sdk_from_wheel
+      error_message = "There is no SMART checkout above this Terraform root and no SDK wheel (sdk_wheel_path), so there is nothing to build the Lambda layer from: sdk_package_spec alone only plans a destroy. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel."
+    }
   }
 
   depends_on = [aws_codebuild_project.layer_build, aws_s3_object.layer_source, aws_s3_object.layer_sdk_wheel]

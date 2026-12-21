@@ -135,8 +135,8 @@ locals {
         commands:
           # Never from the package index: a spec names a version, not a file, so
           # package mode installs only the wheel socialagent deploy checked and
-          # uploaded (sdk_wheel_path). A plan from the spec alone (destroy,
-          # config tfvars) still works; a build from it stops here.
+          # uploaded (sdk_wheel_path). A plan from the spec alone is refused
+          # before this (the build's precondition), and a build stops here too.
           - 'if [ -z "$SDK_WHEEL_KEY" ]; then echo "No SDK wheel was uploaded (sdk_wheel_path is empty), so the SDK is not installed. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel." >&2; exit 1; fi'
           - mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$SOURCE_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/
           # Quoted: unquoted, YAML reads the trailing ":all:" as a mapping key.
@@ -472,6 +472,15 @@ resource "null_resource" "trigger_template_sync" {
       done
     EOT
   }
+  # Refused at plan time, before the apply changes anything (see
+  # null_resource.build_layer in packaging.tf). Not checked on destroy.
+  lifecycle {
+    precondition {
+      condition     = var.sdk_from_checkout || local.sdk_from_wheel
+      error_message = "There is no SMART checkout above this Terraform root and no SDK wheel (sdk_wheel_path), so there is nothing to build the template sync from: sdk_package_spec alone only plans a destroy. Deploy with socialagent deploy, which uploads the checked wheel, or pass --sdk-wheel."
+    }
+  }
+
   depends_on = [aws_s3_object.template_source, aws_s3_object.sdk_wheel, aws_iam_role_policy.template_sync]
 }
 

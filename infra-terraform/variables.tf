@@ -583,7 +583,7 @@ variable "stack_blueprint" {
 # it.
 
 variable "sdk_package_spec" {
-  description = "The published SDK release, pinned to one version, e.g. \"smart-socialagent==2026.10.0\". It lets a stack with no SMART checkout above this root plan without a wheel, as destroy and config tfvars do; a build needs sdk_wheel_path, because CodeBuild never installs the SDK from the package index. Required when there is no SMART checkout above this root, unless sdk_wheel_path is set; in a checkout, setting it selects package mode."
+  description = "The published SDK release, pinned to one version, e.g. \"smart-socialagent==2026.10.0\". It lets a stack with no SMART checkout above this root plan a destroy without a wheel, as socialagent destroy does; any other plan from it alone is refused, because a build needs sdk_wheel_path and CodeBuild never installs the SDK from the package index. Required when there is no SMART checkout above this root, unless sdk_wheel_path is set; in a checkout, setting it selects package mode."
   type        = string
   default     = ""
 
