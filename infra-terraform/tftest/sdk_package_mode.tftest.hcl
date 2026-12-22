@@ -125,8 +125,8 @@ run "spec_alone_is_refused_at_plan_time" {
   }
 
   assert {
-    condition     = strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'if [ -z \"$SDK_WHEEL_KEY\" ]; then echo") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "exit 1; fi'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'pip install \"$SDK_WHEEL\" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- rm -rf /tmp/layer/python/socialagent_runtime\n") && !strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "pip install .")
-    error_message = "The package-mode buildspec refuses without a wheel, installs only SDK_WHEEL, wheels only, and drops the agent runtime from the layer."
+    condition     = strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'if [ -z \"$SDK_WHEEL_KEY\" ]; then echo") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "exit 1; fi'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- 'pip install \"$SDK_WHEEL\" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- rm -rf /tmp/layer/python/socialagent_runtime\n") && strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "- rm -rf /tmp/layer/python/socialagent/cli/_assets\n") && !strcontains(aws_codebuild_project.layer_build.source[0].buildspec, "pip install .")
+    error_message = "The package-mode buildspec refuses without a wheel, installs only SDK_WHEEL, wheels only, and drops the agent runtime and the CLI assets from the layer."
   }
 
   assert {

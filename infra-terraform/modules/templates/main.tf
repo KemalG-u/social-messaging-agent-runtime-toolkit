@@ -36,7 +36,7 @@ variable "phone_number_id" {
   default = ""
 }
 variable "sdk_from_checkout" {
-  description = "Whether the root runs from a SMART checkout (bundle the SDK source) or not (install sdk_package_spec or sdk_wheel_path). The root validates the two values."
+  description = "Whether the root runs from a SMART checkout (bundle the SDK source) or not (install the wheel in sdk_wheel_path; sdk_package_spec alone plans only a destroy). The root validates the two values."
   type        = bool
   default     = true
 }

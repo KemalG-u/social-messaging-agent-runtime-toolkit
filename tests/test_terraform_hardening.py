@@ -3497,6 +3497,25 @@ def test_package_mode_keeps_the_agent_runtime_out_of_the_layer():
     assert "rm -rf /tmp/layer/python/socialagent_runtime" in commands[install + 1 :]
 
 
+def test_package_mode_keeps_the_cli_assets_out_of_the_layer():
+    """The wheel ships the CLI's data; no Lambda reads it, so the layer drops it.
+
+    ``socialagent/cli/_assets`` holds the blueprints, recipes, the runtime copy
+    and the stack's Terraform, which only ``init`` and ``deploy`` use.
+    """
+    tf = _code((INFRA / "packaging.tf").read_text())
+    spec = yaml.safe_load(_named_heredoc(tf, "layer_package_buildspec"))
+    commands = spec["phases"]["build"]["commands"]
+    install = next(i for i, c in enumerate(commands) if "pip install" in c)
+    assert "rm -rf /tmp/layer/python/socialagent/cli/_assets" in commands[install + 1 :]
+    # Nothing outside the CLI reads them, which is what makes dropping them safe.
+    for path in (REPO_ROOT / "src" / "socialagent").rglob("*.py"):
+        if "cli" in path.relative_to(REPO_ROOT / "src" / "socialagent").parts[:1]:
+            continue
+        text = path.read_text()
+        assert "_assets" not in text and "socialagent.cli" not in text, path
+
+
 def test_package_mode_adds_no_grant_to_the_build_roles():
     """A wheel is uploaded under the prefix each build role already reads.
 

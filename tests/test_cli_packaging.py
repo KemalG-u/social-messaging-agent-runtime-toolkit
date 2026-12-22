@@ -536,6 +536,24 @@ run "the_spec_alone_is_refused_at_plan_time" {
     error_message = "Without a checkout above it, the copy reads no repo tree, and a plan to build from the spec alone is refused."
   }
 }
+
+run "the_wheel_builds_the_layer" {
+  command = plan
+
+  variables {
+    sdk_wheel_path = "%(wheel)s"
+  }
+
+  assert {
+    condition     = !local.sdk_from_checkout && local.sdk_from_wheel && length(local.layer_files) == 0 && [for s in data.archive_file.layer_source.source : s.filename] == ["sdk-install.txt"]
+    error_message = "From a pip install, deploy's plan builds the layer from the wheel and reads no repo tree."
+  }
+
+  assert {
+    condition     = length(aws_s3_object.layer_sdk_wheel) == 1 && endswith(aws_s3_object.layer_sdk_wheel[0].key, "/%(wheel_name)s")
+    error_message = "The wheel is uploaded for the layer build."
+  }
+}
 """
 
 
@@ -548,7 +566,8 @@ def test_pip_installed_cli_runs_its_own_terraform(
     ``config tfvars`` reads it in place and writes nothing; commands that run
     Terraform get the project's managed copy, and ``deploy`` passes it the
     CLI's own package to install. Both roots of the copy validate, and the
-    main one refuses to plan a build from the spec alone, or without one.
+    main one plans a build from the wheel deploy uses, and refuses to plan a
+    build from the spec alone, or without either.
     """
     work = tmp_path / "work"
     work.mkdir()
@@ -638,7 +657,13 @@ def test_pip_installed_cli_runs_its_own_terraform(
     # tftest/ is left out of the copy's hash, so this does not refresh the copy.
     (copy / "tftest").mkdir()
     (copy / "tftest" / "package_mode.tftest.hcl").write_text(
-        _PACKAGE_MODE_TFTEST % {"project": project, "spec": spec}
+        _PACKAGE_MODE_TFTEST
+        % {
+            "project": project,
+            "spec": spec,
+            "wheel": built_wheel.resolve(),
+            "wheel_name": built_wheel.name,
+        }
     )
     ran = subprocess.run(
         [terraform, f"-chdir={copy}", "test", "-test-directory=tftest"],
@@ -647,7 +672,7 @@ def test_pip_installed_cli_runs_its_own_terraform(
         text=True,
     )
     assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "2 passed, 0 failed" in ran.stdout
+    assert "3 passed, 0 failed" in ran.stdout
 
 
 @pytest.mark.slow

@@ -122,10 +122,15 @@ locals {
           - mkdir -p /tmp/sdk-wheel && aws s3 cp "s3://$OUTPUT_BUCKET/$SDK_WHEEL_KEY" /tmp/sdk-wheel/
           # Quoted: unquoted, YAML reads the trailing ":all:" as a mapping key.
           - 'pip install "$SDK_WHEEL" -t /tmp/layer/python --quiet --upgrade --no-cache-dir --only-binary=:all:'
-          # The agent runtime runs only in the AgentCore container. If the
-          # installed SDK brings it, it is kept out of the layer so a Lambda
-          # import of it fails, as the two-layer rule in AGENTS.md expects.
+          # The agent runtime runs only in the AgentCore container (ADR-0001),
+          # so a Lambda import of it must fail. Today's wheel has no top-level
+          # socialagent_runtime and this removes nothing; it is the guard for
+          # when the wheel ships the runtime as its own package (ADR-0013).
           - rm -rf /tmp/layer/python/socialagent_runtime
+          # The CLI's data (blueprints, recipes, the runtime copy and this
+          # Terraform) ships in the wheel for `socialagent init` and `deploy`;
+          # no Lambda reads it, so it stays out of the layer.
+          - rm -rf /tmp/layer/python/socialagent/cli/_assets
           - |
             if [ "$HAS_TEMPLATES" = "true" ]; then
               KEY_PREFIX=""; if [ -n "$OUTPUT_PREFIX" ]; then KEY_PREFIX="$OUTPUT_PREFIX/"; fi; aws s3 cp "s3://$OUTPUT_BUCKET/$${KEY_PREFIX}templates.yaml" /tmp/layer/python/templates.yaml
