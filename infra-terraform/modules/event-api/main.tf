@@ -269,6 +269,7 @@ resource "aws_api_gateway_deployment" "events" {
       aws_api_gateway_integration.sns.request_templates,
       aws_api_gateway_integration.sns.request_parameters,
       aws_api_gateway_integration.sns.credentials,
+      aws_api_gateway_integration.sns.passthrough_behavior,
       aws_api_gateway_method_response.ok.id,
       aws_api_gateway_integration_response.ok.id,
       aws_api_gateway_integration_response.ok.response_templates,
