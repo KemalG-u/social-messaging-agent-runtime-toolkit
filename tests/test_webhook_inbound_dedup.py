@@ -14,6 +14,7 @@ handler, so the event can be redriven from the DLQ.
 from __future__ import annotations
 
 import logging
+import time
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -179,8 +180,6 @@ def test_the_claim_is_keyed_by_sender_and_kept_for_two_days(table):
     (item,) = _claims(table)
     assert item["pk"] == PHONE
     assert item["sk"].endswith("wamid.AAA")
-    import time
-
     assert 47 * 3600 < int(item["ttl"]) - time.time() <= 48 * 3600
 
 
